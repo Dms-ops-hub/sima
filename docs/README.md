@@ -5,6 +5,7 @@ Sima measures the embodied carbon of building projects. It starts with an early 
 | Document | What is in it |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the app works, with diagrams |
+| [FILES.md](FILES.md) | What each file does, one line each |
 | [BUGS.md](BUGS.md) | Things that behave wrongly, worst first |
 | [ISSUES.md](ISSUES.md) | Privacy, data and operations risks |
 | [CLEANUP.md](CLEANUP.md) | Dead code, duplicates and leftovers |
