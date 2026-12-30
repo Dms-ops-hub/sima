@@ -138,6 +138,7 @@ Three kinds of files are left out, because they can go ([CLEANUP.md](CLEANUP.md)
 | `components/project/SwapSandboxPage.jsx` | Describe a swap in plain words |
 | `components/phase1/ConceptualEstimatePage.jsx` | The early estimate |
 | `components/phase1/Phase1FormContext.jsx` | The values of that form |
+| `components/phase1/steps/`, `Phase1View.jsx`, `Phase1Wizard.jsx` | The old form in steps. No page opens it |
 | `components/phase2/Phase2View.jsx` | Upload BOQs and work orders |
 | `components/phase2/JobDashboardPage.jsx` | The result of one upload |
 | `components/phase2/JobResultsCompare.jsx` | Several results side by side |
@@ -174,3 +175,10 @@ Smaller parts that several pages use:
 | The other files in `backend/scripts/` | Were needed once |
 | `backend/db/schema.sql` | The database table |
 | `backend/tests/` | Tests. `golden/` holds the expected results |
+
+## Other files
+
+| File | What it does |
+|---|---|
+| `docker-compose.yml` | Starts the app on your own computer, if you like with its own database |
+| `Dockerfile`, `deploy/Dockerfile` | Build the image: the first for the former host, the second for Azure |
