@@ -23,6 +23,7 @@ This repository is public and the app is live, so security findings are not list
 | DATA-3 | Three calculations have three different fallback grades and rules for the same material | see [bug 7](BUGS.md#bug-7) | One shared module for fallback values |
 | DATA-4 | Money: if a baseline has no price, the carbon number is stored as the price | `services/phase3.py:560-572` | Store "no price", and hide the money cards |
 | DATA-5 | Times are stored without a time zone in some files and with one in others, so sorting and "Last updated" can be 5 h 30 min wrong | `services/phase3.py:570`, `services/phase4.py:815`, `services/job_store.py` | Use UTC with zone everywhere |
+| DATA-11 | The swap page and the suggestions never show what a swap costs. The field for it is always empty | `services/phase4.py:432` | Take the prices from the BOQ, or hide the field |
 | DATA-6 | A later bill with a lower running total is accepted without a warning. The projection then jumps | `services/phase3.py:862-960` | Warn when a cumulative bill goes down |
 | DATA-7 | A percentage above 100 is accepted for a swap by the server | `services/phase4.py:454-470`, `services/boq_carbon/substitution_engine.py:228` | Limit it to 0-100 |
 | DATA-8 | Renaming a project changes three documents. Errors on the second and third are ignored, so the names can differ | `api/projects.py:88-102` | Store the name in one place |

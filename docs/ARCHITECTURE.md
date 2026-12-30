@@ -151,6 +151,8 @@ sequenceDiagram
     S-->>P: curve, projection, comparison
 ```
 
+The projection is misleading while a project is running, see [bug 34](BUGS.md#bug-34).
+
 ## Flow 4: swap a material
 
 ```mermaid

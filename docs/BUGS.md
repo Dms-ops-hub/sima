@@ -1,8 +1,8 @@
 # Bugs
 
-Line numbers are for commit `7847e2c`. The bugs are sorted by how much they matter.
+Line numbers are for commit `7847e2c`. The table is sorted by how much they matter. Numbers 34 to 43 were found in a second review and are described at the end.
 
-1 critical, 10 high, 14 medium, 8 low.
+1 critical, 13 high, 18 medium, 11 low.
 
 *Tested* means the bug was reproduced by running the real code on its own computer with stand-ins for the outside services, or by reading the live service.
 Paths that start with `services/`, `api/` or `main.py` are inside `backend/app/`. Paths that start with `components/` or `context/` are inside `frontend/src/`.
@@ -12,6 +12,9 @@ Paths that start with `services/`, `api/` or `main.py` are inside `backend/app/`
 | [1](#bug-1) | Critical | The live app can't reach its database, and shows an empty portfolio instead of an error |
 | [2](#bug-2) | High | Baselines recorded on the project page always use 25,000 m² |
 | [3](#bug-3) | High | Portfolio totals count scenario copies as real projects |
+| [34](#bug-34) | High | A project that runs exactly to plan is shown as 74 % over budget |
+| [35](#bug-35) | High | With an early estimate as baseline, the percentage done is almost twice too high |
+| [36](#bug-36) | High | The thickness in the text of a line is ignored |
 | [4](#bug-4) | High | Item codes confirmed in Material Mapping are never used |
 | [5](#bug-5) | High | Common ways to write a unit are not understood, so the line counts as zero |
 | [6](#bug-6) | High | Lines are sorted into the wrong material |
@@ -34,6 +37,10 @@ Paths that start with `services/`, `api/` or `main.py` are inside `backend/app/`
 | [23](#bug-23) | Medium | The chat changes the project, although the page says that a swap never does |
 | [24](#bug-24) | Medium | Reviewed item codes come back as not reviewed |
 | [25](#bug-25) | Medium | Old Excel files are accepted but can't be read |
+| [37](#bug-37) | Medium | Dense concrete blocks, gypsum plaster and masonry have the wrong weight |
+| [38](#bug-38) | Medium | Without the AI, the swap page misreads simple requests |
+| [39](#bug-39) | Medium | A deleted project can come back |
+| [40](#bug-40) | Medium | The foundation type adds concrete to the whole building |
 | [26](#bug-26) | Low | A saving is printed with a plus sign |
 | [27](#bug-27) | Low | "Benchmark Status" does not show the benchmark |
 | [28](#bug-28) | Low | The tracking page shows 0.0 for projects with monthly bills |
@@ -42,6 +49,9 @@ Paths that start with `services/`, `api/` or `main.py` are inside `backend/app/`
 | [31](#bug-31) | Low | The operational page uses an older value for grid electricity |
 | [32](#bug-32) | Low | The default bill date is yesterday until 05:30 |
 | [33](#bug-33) | Low | No page to add a company |
+| [41](#bug-41) | Low | All scenario copies of a project have the same name |
+| [42](#bug-42) | Low | After a swap, the charts still show the old material |
+| [43](#bug-43) | Low | An upload with a wrong second file leaves a job that never ends |
 
 <a id="bug-1"></a>
 ## 1. The live app can't reach its database, and shows an empty portfolio instead of an error
@@ -397,3 +407,135 @@ Operational emissions use 0.727 kg per kWh. The rest of the app uses 0.712 for t
 The server can add companies. The only form for it is in `Navbar.jsx`, which is not used any more.
 
 **Fix:** Add the form to the company menu in `AppShell.jsx`, or remove the function.
+
+<a id="bug-34"></a>
+## 34. A project that runs exactly to plan is shown as 74 % over budget
+
+**Where:** `services/phase3.py:975-995`, `components/tracking/CarbonTrackingPage.jsx:141`, `:277-306`
+
+*Tested* with the real code and the first reference BOQ as baseline.
+
+The projected total is "carbon so far, divided by the part of the money that is billed". This assumes that carbon grows evenly with cost. It doesn't: concrete and steel come first, and they hold most of the carbon.
+
+In the reference BOQ, concrete and reinforcement steel are 49 % of the money but 85 % of the carbon. If every quantity is used exactly as planned, the page shows:
+
+| Finished and billed | Part of the money | Carbon so far | Projected total | Shown as |
+|---|---|---|---|---|
+| Structure | 49.1 % | 42,679 t | 86,959 t | +73.5 %, "Exceeding" |
+| Structure, walls and plaster | 57.6 % | 47,761 t | 82,885 t | +65.4 %, "Exceeding" |
+| Everything | 100 % | 50,108 t | 50,108 t | 0 %, "On Track" |
+
+So nearly every project looks bad until it is finished, and a real overrun can't be told apart from a normal one.
+
+**Fix:** Compare like with like. The bill and the baseline are both stored by material. Projected total = baseline + (carbon billed so far − carbon that the baseline has for the same quantities). Until then, show "carbon so far" without a projection.
+
+<a id="bug-35"></a>
+## 35. With an early estimate as baseline, the percentage done is almost twice too high
+
+**Where:** `services/phase3.py:662-672`, `:977-979`, `services/cost_estimation.py:94-106`
+
+*Tested.* The cost of an early estimate covers concrete and steel only. A bill covers everything: tiles, doors, paint and so on. The two amounts are divided by each other to get the percentage done.
+
+With an estimate for 200,000 m² and bills from the reference BOQ:
+
+| Really billed | Shown as done | Projected total (real total: 50,108 t) |
+|---|---|---|
+| 25 % | 44.9 % | 27,874 t |
+| 50 % | 89.9 % | 27,874 t |
+| 100 % | 179.8 % | 27,874 t |
+
+**Fix:** For this kind of baseline, use only the percentage that is written on the bill, or ask the user for it. Don't calculate it from the money.
+
+<a id="bug-36"></a>
+## 36. The thickness in the text of a line is ignored
+
+**Where:** `services/boq_carbon/engine.py:374-382`, `:410-413`
+
+*Tested.* For lines in m², every wall counts as 200 mm thick and every plaster as 15 mm. The thickness is written in most lines, but the calculation does not read it.
+
+| Line in the reference BOQs | Written | Counted | Effect in the first / second BOQ |
+|---|---|---|---|
+| "2 Coats of Coarse Putty thickness up to 4mm" | 4 mm | 15 mm of cement plaster | 845 t / 1,782 t too much (1.7 % / 3.6 % of the project) |
+| "Cement Screed Concrete Flooring of 35mm average thickness" | 35 mm | 15 mm | 1,476 t / 1,772 t too little |
+| Block walls of 150 mm | 150 mm | 200 mm | a third too much |
+
+In these two files the first two errors nearly cancel each other. That is luck.
+
+**Fix:** Read the first "… mm thick" of the text and use it when it is plausible (for example 3 to 100 mm for plaster, 75 to 400 mm for walls). Show the thickness in the note of the line.
+
+<a id="bug-37"></a>
+## 37. Dense concrete blocks, gypsum plaster and masonry have the wrong weight
+
+**Where:** `data/ice_db/emission_factors.json`: `blockwork_dense`, `plaster_gypsum`, `masonry`
+
+| Material | Value in the file | Problem |
+|---|---|---|
+| Dense concrete blocks | 700 kg per m³ | This is the weight of light AAC blocks. The Indian standard [IS 2185](https://infralens.in/code/IS-2185-Part-1-2005) asks for at least 1,500 for load-bearing hollow blocks, and solid ones are heavier. The carbon is less than half of what it should be |
+| Gypsum plaster | 1,900 kg per m³ | This is the weight of cement plaster. Gypsum plaster has roughly 800 to 1,250, for example 9.3 kg per m² at 11 mm in a [data sheet](https://www.gyproc.ie/documents/product-datasheets/pds-gyproc-ireland-hard-coat-25kg.pdf.pdf). Counted about twice too high (797 t and 718 t in the reference BOQs) |
+| "Masonry" without a type | 0.246 kg CO₂e per **m²** | A brick wall has 130 and a block wall 22 to 69 in the same file. 0.246 looks like a value per kg |
+
+A swap from dense blocks to AAC therefore shows three times more carbon (242 t become 749 t). With the right weight the difference is small.
+
+**Fix:** Correct the three values and write the source next to each.
+
+<a id="bug-38"></a>
+## 38. Without the AI, the swap page misreads simple requests
+
+**Where:** `services/boq_carbon/swap_sandbox.py:146-193`, `:371-423`
+
+*Tested.* When the AI can't be reached, the page looks for keywords:
+
+| Request | Understood as |
+|---|---|
+| "change concrete from M40 to M30" | change to **M40**, because the first grade is taken |
+| "change the blockwork to AAC block" (the example that the page itself gives) | not understood: "blockwork" and "AAC block" are the same material for it |
+| "use a popular low carbon option for steel" | plaster of Paris, because "popular" contains "pop" |
+
+**Fix:** Take the material and grade after "to", "with" or "by" as the target. Look for whole words only.
+
+<a id="bug-39"></a>
+## 39. A deleted project can come back
+
+**Where:** `api/projects.py:184-186`, `services/project_registry.py:324-346`
+
+*Tested.* Deleting removes the name first and the data afterwards. The list of projects adds every project again that has data but no name. If another user opens a page in between, the name is written back. The project then stays in the list without any data. The database is far away, so the time in between is long enough for this to happen.
+
+**Fix:** Delete the data first and the name last. A list should never write.
+
+<a id="bug-40"></a>
+## 40. The foundation type adds concrete to the whole building
+
+**Where:** `services/calculation_engine.py:66-77`, `:228-231`, `:263-266`
+
+*Tested.* In the early estimate a raft foundation adds 20 % and a pile foundation 35 % to **all** concrete of the building, whatever its height. For 50,000 m² a raft adds 4,500 m³ of concrete, both for 4 floors and for 40 floors. But a tower with 40 floors has a tenth of the ground area.
+
+The form starts with "raft", so most estimates have this extra amount.
+
+**Fix:** Calculate the foundation from the ground area (floor area divided by the number of floors) and a thickness.
+
+<a id="bug-41"></a>
+## 41. All scenario copies of a project have the same name
+
+**Where:** `services/phase4.py:688-689`
+
+*Tested.* Each confirmed swap makes a copy called "*Name* — Material Change Projects (Beta)". Two swaps give two projects with the same name. A copy of a copy gets the ending twice.
+
+**Fix:** Put the swap into the name, for example "*Name* — 30 % PSC".
+
+<a id="bug-42"></a>
+## 42. After a swap, the charts still show the old material
+
+**Where:** `services/phase4.py:266-303`
+
+*Tested.* When brick is swapped for AAC blocks, the lines get the new carbon value but keep the material "brick". The charts of the copy show a lot of brick with a strange value and no AAC. A second swap of the AAC blocks finds nothing.
+
+**Fix:** When only a part is swapped, split the line in two: one with the old material and one with the new.
+
+<a id="bug-43"></a>
+## 43. An upload with a wrong second file leaves a job that never ends
+
+**Where:** `api/uploads.py:219-240`
+
+If a BOQ and a work order are sent together and the work order is not a PDF, the server first saves the job for the BOQ and then answers with an error. The job is never started and stays "queued". See also [bug 12](#bug-12).
+
+**Fix:** Check both files before a job is saved.
